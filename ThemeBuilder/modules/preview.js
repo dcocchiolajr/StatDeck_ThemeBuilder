@@ -1,4 +1,13 @@
-// ── PREVIEW MODULE v3 ──
+// ── PREVIEW MODULE v4 ──
+// Layer order (bottom to top):
+//   0: bg color fill
+//   1: gradient overlay (animated)  
+//   2: pattern overlay (transparent bg, just the lines/dots)
+//   3: custom bg image
+//   4: particles
+//   5: pulse overlay
+//   6: tiles
+//   7-17: effects overlays (scanlines, grain, aberration, etc)
 const PreviewModule = {
     
     scale() {
@@ -13,15 +22,17 @@ const PreviewModule = {
         const fr=document.getElementById('preview-frame');if(!fr)return;
         const S=ThemeBuilder.state,c=ThemeBuilder.getColors(),h=ThemeBuilder.hexToRgba;
         
+        // Build all layers
         const bgLayers=BackgroundModule.buildLayers(c);
         const bgSizes=BackgroundModule.buildSizes(c);
+        const animEnd=BackgroundModule.buildAnimEndpoint();
         const bgAnim=S.bgSpeed>0?`animation:tb-bg-drift ${(11-S.bgSpeed)*0.5}s linear infinite;`:'';
         const grad=BackgroundModule.buildGradientCSS(c,false);
         const pulse=BackgroundModule.buildPulseCSS(c);
         const part=BackgroundModule.buildParticleHTML(c);
         
         let bgImgHtml='';
-        if(S.bgImageData)bgImgHtml=`<div style="position:absolute;top:0;left:0;width:100%;height:100%;background-image:url(${S.bgImageData});background-size:cover;background-position:center;opacity:${S.bgImageOpacity/100};mix-blend-mode:${S.bgImageBlend};pointer-events:none;z-index:0"></div>`;
+        if(S.bgImageData)bgImgHtml=`<div style="position:absolute;top:0;left:0;width:100%;height:100%;background-image:url(${S.bgImageData});background-size:cover;background-position:center;opacity:${S.bgImageOpacity/100};mix-blend-mode:${S.bgImageBlend};pointer-events:none;z-index:3"></div>`;
         
         const fxStyles=EffectsModule.buildPreviewStyles();
         const fxOverlays=EffectsModule.buildOverlayHTML(c);
@@ -51,7 +62,7 @@ const PreviewModule = {
         
         fr.innerHTML=`
             <style>
-                @keyframes tb-bg-drift{0%{background-position:0 0}100%{background-position:50px 50px}}
+                @keyframes tb-bg-drift{0%{background-position:0 0}100%{background-position:${animEnd}}}
                 @keyframes tb-grain{0%{background-position:0 0}25%{background-position:2px 1px}50%{background-position:1px 3px}75%{background-position:3px 0}100%{background-position:0 2px}}
                 @keyframes tb-flicker{0%{opacity:1}50%{opacity:0.92}51%{opacity:1}80%{opacity:0.97}81%{opacity:1}}
                 ${grad.kf} ${part.kf} ${pulse.kf}
@@ -66,14 +77,23 @@ const PreviewModule = {
                 ${idleCSS}
             </style>
             <div id="tb-inner" style="width:100%;height:100%;position:relative;overflow:hidden;">
-                ${grad.rule?`<div style="position:absolute;top:0;left:0;width:100%;height:100%;${grad.rule}pointer-events:none;z-index:0"></div>`:''}
-                <div style="position:absolute;top:0;left:0;width:100%;height:100%;background-color:${c.bg};${bgLayers?'background-image:'+bgLayers+';':''}${bgSizes?'background-size:'+bgSizes+';':''}${bgAnim}pointer-events:none;z-index:1"></div>
+                <!-- Layer 0: solid bg color -->
+                <div style="position:absolute;top:0;left:0;width:100%;height:100%;background-color:${c.bg};z-index:0"></div>
+                <!-- Layer 1: gradient overlay -->
+                ${grad.rule?`<div style="position:absolute;top:0;left:0;width:100%;height:100%;${grad.rule}pointer-events:none;z-index:1"></div>`:''}
+                <!-- Layer 2: pattern (NO bg-color, transparent so gradient shows through) -->
+                ${bgLayers?`<div style="position:absolute;top:0;left:0;width:100%;height:100%;${bgLayers?'background-image:'+bgLayers+';':''}${bgSizes?'background-size:'+bgSizes+';':''}${bgAnim}pointer-events:none;z-index:2"></div>`:''}
+                <!-- Layer 3: custom bg image -->
                 ${bgImgHtml}
+                <!-- Layer 4: particles -->
                 ${part.html}
-                <div style="position:absolute;top:0;left:0;width:100%;height:100%;${pulse.style}pointer-events:none;z-index:2"></div>
-                <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:${tileGap}px;padding:16px;position:relative;z-index:5;height:100%;align-content:center;">
+                <!-- Layer 5: pulse -->
+                ${pulse.style?`<div style="position:absolute;top:0;left:0;width:100%;height:100%;${pulse.style}pointer-events:none;z-index:5"></div>`:''}
+                <!-- Layer 6: tiles -->
+                <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:${tileGap}px;padding:16px;position:relative;z-index:6;height:100%;align-content:center;">
                     ${tilesHtml}
                 </div>
+                <!-- Layer 7+: effects overlays -->
                 ${fxOverlays}
             </div>`;
         this.scale();
@@ -98,7 +118,6 @@ const PreviewModule = {
     _transitioning:false,
     testPageTransition() {
         if(this._transitioning)return;this._transitioning=true;
-        const fr=document.getElementById('preview-frame');
         const inner=document.getElementById('tb-inner');
         if(!inner){this._transitioning=false;return;}
         

@@ -1,4 +1,4 @@
-// ── COLORS MODULE ──
+// ── COLORS MODULE v2 ──
 const ColorsModule = {
     id: 'colors',
     label: 'Colors',
@@ -19,20 +19,20 @@ const ColorsModule = {
     },
     
     fields: [
-        { id:'c-bg', label:'Background', key:'bg' },
-        { id:'c-surface', label:'Surface', key:'surface' },
-        { id:'c-primary', label:'Primary', key:'primary' },
-        { id:'c-secondary', label:'Secondary', key:'secondary' },
-        { id:'c-accent', label:'Accent', key:'accent' },
-        { id:'c-text', label:'Text', key:'text' },
-        { id:'c-text2', label:'Text Secondary', key:'text2' },
-        { id:'c-border', label:'Border', key:'border' },
-        { id:'c-value', label:'Value Color', key:'value' },
+        { id:'c-bg', label:'Background', key:'bg', hint:'Dashboard background' },
+        { id:'c-surface', label:'Tile Fill', key:'surface', hint:'Tile background color' },
+        { id:'c-primary', label:'Primary / Glow', key:'primary', hint:'Effects, glows, patterns' },
+        { id:'c-secondary', label:'Secondary', key:'secondary', hint:'Gradient accents' },
+        { id:'c-accent', label:'Accent', key:'accent', hint:'Highlight color' },
+        { id:'c-text', label:'Label Text', key:'text', hint:'Tile label color' },
+        { id:'c-text2', label:'Label Dim', key:'text2', hint:'Secondary label color' },
+        { id:'c-border', label:'Tile Border', key:'border', hint:'Border & bracket color' },
+        { id:'c-value', label:'Value Number', key:'value', hint:'The big stat number' },
     ],
     
     render() {
         let rows = this.fields.map(f => 
-            `<div class="row"><label>${f.label}</label><input type="color" id="${f.id}" value="${this.palettes.flir[f.key]}" oninput="ThemeBuilder.updatePreview()"></div>`
+            `<div class="row"><label title="${f.hint}">${f.label}</label><input type="color" id="${f.id}" value="${this.palettes.flir[f.key]}" oninput="ThemeBuilder.updatePreview()"></div>`
         ).join('');
         
         let presets = Object.keys(this.palettes).map(k =>
@@ -52,22 +52,15 @@ const ColorsModule = {
     },
     
     loadPalette(name) {
-        const p = this.palettes[name];
-        if (!p) return;
-        this.fields.forEach(f => {
-            const el = document.getElementById(f.id);
-            if (el && p[f.key]) el.value = p[f.key];
-        });
+        const p = this.palettes[name]; if (!p) return;
+        this.fields.forEach(f => { const el = document.getElementById(f.id); if (el && p[f.key]) el.value = p[f.key]; });
         ThemeBuilder.updatePreview();
     },
     
     loadFromMeta(meta) {
         if (!meta.colors) return;
         const map = { background:'bg', surface:'surface', primary:'primary', secondary:'secondary', accent:'accent', text:'text', textSecondary:'text2', border:'border', valueColor:'value' };
-        Object.entries(map).forEach(([mk, fk]) => {
-            const el = document.getElementById('c-' + fk);
-            if (el && meta.colors[mk]) el.value = meta.colors[mk];
-        });
+        Object.entries(map).forEach(([mk, fk]) => { const el = document.getElementById('c-' + fk); if (el && meta.colors[mk]) el.value = meta.colors[mk]; });
     }
 };
 ThemeBuilder.registerModule(ColorsModule);
