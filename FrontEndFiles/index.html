@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>StatDeck</title>
+    <link rel="stylesheet" href="styles/main.css">
+    <link rel="stylesheet" href="styles/fonts.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>body { transform: rotate(180deg); transform-origin: center center; }</style>
+    <style>
+        /* 1. NUCLEAR CURSOR KILLER */
+        * {
+            cursor: none !important;
+        }
+
+        /* 2. STANDBY SCREEN STYLING */
+        #disconnected-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background-color: #000000; /* Pitch black to match the boot sequence */
+            display: flex !important; /* Overrides default hidden classes to allow smooth fading */
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+            color: #ffffff;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            opacity: 1;
+            visibility: visible;
+            transition: opacity 0.8s ease, visibility 0.8s ease;
+        }
+
+            /* Smooth fade out when PC connects */
+            #disconnected-overlay.hidden {
+                opacity: 0;
+                visibility: hidden;
+                pointer-events: none;
+            }
+
+        .standby-container {
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        /* Animated Loading Ring */
+        .spinner {
+            width: 50px;
+            height: 50px;
+            border: 3px solid rgba(255, 255, 255, 0.1);
+            border-radius: 50%;
+            border-top-color: #00ff88; /* Matches your StatDeck accent green */
+            animation: spin 1s ease-in-out infinite;
+            margin-bottom: 25px;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        .standby-title {
+            font-size: 22px;
+            font-weight: 300;
+            letter-spacing: 4px;
+            margin: 0 0 10px 0;
+            color: #ffffff;
+            text-transform: uppercase;
+        }
+
+        .standby-subtitle {
+            font-size: 12px;
+            color: #555555;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+        }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <div id="tile-grid"></div>
+    </div>
+
+    <div id="disconnected-overlay">
+        <div class="standby-container">
+            <div class="spinner"></div>
+            <h2 class="standby-title">Waiting for Windows</h2>
+            <p class="standby-subtitle">StatDeck is in Standby</p>
+        </div>
+    </div>
+
+    <script src="core/usb-client.js"></script>
+    <script src="core/layout-engine.js"></script>
+    <script src="core/touch-handler.js"></script>
+
+    <script src="tiles/base-tile.js"></script>
+    
+    <script src="tiles/cpu-graph-tile.js"></script>
+    <script src="tiles/gauge-tile.js"></script>
+    <script src="tiles/text-display-tile.js"></script>
+    <script src="tiles/button-tile.js"></script>
+    <script src="tiles/network-graph-tile.js"></script>
+    <script src="tiles/page-nav-tile.js"></script>
+    <script src="tiles/clock-tile.js"></script>
+    <script src="tiles/weather-tile.js"></script>
+    <script src="tiles/camera-pad-tile.js"></script>
+    <script src="tiles/media-tile.js"></script> 
+    <script src="tiles/trackpad-tile.js"></script> 
+    <script src="core/tile-manager.js"></script> 
+    <script src="core/app.js"></script>
+    
+    <!-- Bottom Stats Tray — slides up from physical bottom edge
+         POSITIONING: bottom:0 is physically correct (fixed positioning ignores body rotation).
+         SWIPE: vocore-frame-pump flips coords (480-y), so physical bottom = CSS clientY ≈ 0.
+    -->
+    <div id="bottom-tray" style="
+        position: fixed; 
+        left: 0; right: 0; bottom: 0;
+        transform: translateY(100%);
+        transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        z-index: 9000;
+        pointer-events: none;
+        visibility: hidden;
+        
+    ">
+        <!-- Handle bar — visible peek strip at top of tray -->
+        <div id="tray-handle" style="
+            height: 4px; 
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.12), transparent);
+            pointer-events: auto;
+        "></div>
+        <!-- Tray content -->
+        <div id="tray-content" style="
+            background: rgba(10, 10, 18, 0.75);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border-top: 1px solid rgba(255, 255, 255, 0.10);
+            padding: 10px 12px;
+            pointer-events: auto;
+        ">
+            <div id="tray-stats-row" style="
+                display: grid;
+                gap: 6px;
+                width: 100%;
+            "></div>
+        </div>
+    </div>
+
+    <!-- Top Command Tray — drops down from physical top edge
+         POSITIONING: top:0 is physically correct (fixed positioning ignores body rotation).
+         SWIPE: vocore-frame-pump flips coords (480-y), so physical top = CSS clientY ≈ 480.
+         PEEK: handle visible at 16px when closed via translateY(calc(-100% + 16px)).
+    -->
+    <div id="top-tray" style="
+        position: fixed;
+        top: 0; left: 0; right: 0;
+        z-index: 9000;
+        visibility: hidden;
+        pointer-events: none;
+        transform: translateY(calc(-100% + 16px));
+        transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    ">
+        <div id="top-tray-content">
+            <div id="top-tray-grid" style="display: grid; gap: 8px; padding: 10px;"></div>
+        </div>
+        <!-- Pill handle peeks below tray when closed -->
+        <div id="top-tray-handle" style="pointer-events: auto;"></div>
+    </div>
+
+    <div id="screensaver-overlay" style="position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: #000; z-index: 9998; opacity: 0; visibility: hidden; transition: opacity 0.5s ease; pointer-events: none;">
+        <canvas id="retro-canvas" style="width: 100%; height: 100%;"></canvas>
+        <div id="standby-text" style="display: none; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); color: #00ff88; font-family: monospace; font-size: 24px; letter-spacing: 5px; text-shadow: 0 0 10px #00ff88; text-transform: uppercase;">Standby</div>
+    </div>
+
+    <script src="core/screensaver-manager.js"></script>
+    <script src="core/edge-swipe-nav.js"></script>
+    <script src="core/bottom-tray.js"></script>
+    <script src="core/calculator-overlay.js"></script>
+    <script src="core/unit-converter-overlay.js"></script>
+    <script src="core/screenshot-overlay.js"></script>
+    <script src="core/notification-overlay.js"></script>
+    <script src="core/clipboard-overlay.js"></script>
+    <script src="core/outlook-overlay.js"></script>
+    <script src="core/top-tray.js"></script>
+
+    
+</body>
+</html>
